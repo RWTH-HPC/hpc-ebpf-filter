@@ -154,6 +154,16 @@ enum SocketSockOpt : uint8_t {
     // only the options we filter are listed here
 };
 
+// taken from <bits/socket.h>, same value as IPPROTO_IPV6
+#define SOL_IPV6 41
+
+// taken from <linux/in6.h>
+enum IPv6SockOpt : uint8_t {
+    IPV6_ADDRFORM = 1,
+
+    // only the options we filter are listed here
+};
+
 /* Maximum queue length specifiable by listen.  */
 #define SOMAXCONN 4096
 

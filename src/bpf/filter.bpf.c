@@ -90,6 +90,20 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         }
     }
 
+    if (level == IPPROTO_IPV6) {
+        switch (optname) {
+        case IPV6_ADDRFORM:
+            log_event(
+                uid, SETSOCKOPT,
+                (union OperationDetails){
+                    .setsockopt = {.level = level, .optname.ipv6 = optname},
+                });
+            return -EPERM;
+        default:
+            break;
+        }
+    }
+
     if (level == SOL_SOCKET) {
         switch (optname) {
         case SO_ATTACH_REUSEPORT_CBPF:
