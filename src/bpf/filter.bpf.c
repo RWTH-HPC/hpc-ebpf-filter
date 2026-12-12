@@ -79,10 +79,25 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         switch (optname) {
         case IPT_SO_SET_REPLACE:
         case IPT_SO_SET_ADD_COUNTERS:
-            log_event(uid, SETSOCKOPT,
-                      (union OperationDetails){
-                          .setsockopt.optname = optname,
-                      });
+            log_event(
+                uid, SETSOCKOPT,
+                (union OperationDetails){
+                    .setsockopt = {.level = level, .optname.iptables = optname},
+                });
+            return -EPERM;
+        default:
+            break;
+        }
+    }
+
+    if (level == SOL_SOCKET) {
+        switch (optname) {
+        case SO_ATTACH_REUSEPORT_CBPF:
+            log_event(
+                uid, SETSOCKOPT,
+                (union OperationDetails){
+                    .setsockopt = {.level = level, .optname.socket = optname},
+                });
             return -EPERM;
         default:
             break;

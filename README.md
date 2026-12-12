@@ -22,6 +22,7 @@ The following socket-related operations get denied:
     - ARP and nexthop settings
 - usage of AF_PACKET and the deprecated AF_INET + SOCK_PACKET
 - usage of authencesn ciphers in AF_ALG - CVE-2026-31431
+- attaching classic BPF reuseport programs via `setsockopt(fd, SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF, ...)` - CVE-2026-52910
 - usage of any address family that is not:
   - AF_UNSPEC
   - AF_UNIX

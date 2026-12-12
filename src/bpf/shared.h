@@ -34,7 +34,11 @@ union OperationDetails {
         } protocol;
     } socket_create;
     struct {
-        enum IPTablesSockOpt optname;
+        uint16_t level;
+        union {
+            enum IPTablesSockOpt iptables;
+            enum SocketSockOpt socket;
+        } optname;
     } setsockopt;
     struct __attribute__((packed)) {
         enum NetlinkFamily family;
