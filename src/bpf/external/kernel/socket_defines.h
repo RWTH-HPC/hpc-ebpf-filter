@@ -144,6 +144,16 @@ enum AddressFamily : uint8_t {
 #define SOL_MPTCP 284
 #define SOL_MCTP 285
 
+// taken from <asm-generic/socket.h>
+// note: alpha, mips, parisc and sparc use different values for these
+#define SOL_SOCKET 1
+
+enum SocketSockOpt : uint8_t {
+    SO_ATTACH_REUSEPORT_CBPF = 51,
+
+    // only the options we filter are listed here
+};
+
 /* Maximum queue length specifiable by listen.  */
 #define SOMAXCONN 4096
 

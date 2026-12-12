@@ -42,7 +42,14 @@ impl Display for Event {
             }
             Operation::SETSOCKOPT => {
                 let setsockopt = unsafe { self.operation_details.setsockopt };
-                write!(f, " optname={:?}", setsockopt.optname)?;
+                write!(f, " level={}", setsockopt.level)?;
+                if u32::from(setsockopt.level) == SOL_SOCKET {
+                    let optname = unsafe { setsockopt.optname.socket };
+                    write!(f, " optname={:?}", optname)?;
+                } else {
+                    let optname = unsafe { setsockopt.optname.iptables };
+                    write!(f, " optname={:?}", optname)?;
+                }
             }
             Operation::NETLINK_SEND => {
                 let netlink_send = unsafe { self.operation_details.netlink_send };
