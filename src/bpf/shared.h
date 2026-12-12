@@ -38,6 +38,8 @@ union OperationDetails {
         union {
             enum IPTablesSockOpt iptables;
             enum SocketSockOpt socket;
+            enum IPv6SockOpt ipv6;
+            uint8_t raw;
         } optname;
     } setsockopt;
     struct __attribute__((packed)) {
