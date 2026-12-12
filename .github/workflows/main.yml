@@ -50,19 +50,16 @@ jobs:
       matrix:
         include:
           - distro: rocky
-            release: "10.2"
+            release: "10.3"
             mirror: https://dl.rockylinux.org/pub/rocky
           - distro: rocky
-            release: "10.1"
+            release: "10.2"
             mirror: https://dl.rockylinux.org/vault/rocky
+          - distro: rocky
+            release: "9.9"
+            mirror: https://dl.rockylinux.org/pub/rocky
           - distro: rocky
             release: "9.8"
-            mirror: https://dl.rockylinux.org/pub/rocky
-          - distro: rocky
-            release: "9.7"
-            mirror: https://dl.rockylinux.org/vault/rocky
-          - distro: rocky
-            release: "9.6"
             mirror: https://dl.rockylinux.org/vault/rocky
           - distro: ubuntu
             release: "26.04"
