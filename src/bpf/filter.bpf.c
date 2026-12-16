@@ -104,6 +104,23 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         }
     }
 
+    if (level == SOL_TCP) {
+        switch (optname) {
+        // kTLS is enabled via setsockopt(fd, SOL_TCP, TCP_ULP, "tls", ...).
+        // the LSM hook does not get to see optval, and reading it from
+        // userspace here would be racy, so deny attaching any ULP
+        case TCP_ULP:
+            log_event(
+                uid, SETSOCKOPT,
+                (union OperationDetails){
+                    .setsockopt = {.level = level, .optname.tcp = optname},
+                });
+            return -EPERM;
+        default:
+            break;
+        }
+    }
+
     if (level == SOL_SOCKET) {
         switch (optname) {
         case SO_ATTACH_REUSEPORT_CBPF:

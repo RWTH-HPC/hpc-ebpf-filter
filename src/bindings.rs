@@ -52,6 +52,7 @@ impl Display for Event {
                     SOL_IPV6 => IPv6SockOpt::from_repr(raw)
                         .map(|o| format!("{o:?}"))
                         .or_else(iptables),
+                    SOL_TCP => TCPSockOpt::from_repr(raw).map(|o| format!("{o:?}")),
                     _ => iptables(),
                 };
                 match optname {
