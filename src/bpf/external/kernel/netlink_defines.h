@@ -82,4 +82,6 @@ enum NetlinkFamily : uint8_t {
 #define NLMSG_DONE 0x3    /* End of a dump    */
 #define NLMSG_OVERRUN 0x4 /* Data lost        */
 
+#define NLMSG_MIN_TYPE 0x10 /* < 0x10: reserved control messages */
+
 // NOLINTEND

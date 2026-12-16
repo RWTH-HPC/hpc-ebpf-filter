@@ -301,8 +301,11 @@ static __always_inline bool skb_has_forbidden_rtnl_msg(struct sk_buff *skb,
             break;
         }
 
-        if (current_nlh.nlmsg_type == NLMSG_DONE) {
-            break;
+        // control messages (NLMSG_DONE etc.) do NOT terminate processing:
+        // netlink_rcv_skb() skips them and continues with the next message,
+        // so they must not terminate the check here either
+        if (current_nlh.nlmsg_type < NLMSG_MIN_TYPE) {
+            goto next;
         }
 
         if (!is_readonly_rtnl_type(current_nlh.nlmsg_type) &&
@@ -325,6 +328,7 @@ static __always_inline bool skb_has_forbidden_rtnl_msg(struct sk_buff *skb,
             }
         }
 
+    next:;
         const u32 aligned_len = NLMSG_ALIGN(current_nlh.nlmsg_len);
         remaining -= aligned_len;
         nlh = (struct nlmsghdr *)((char *)nlh + aligned_len);
