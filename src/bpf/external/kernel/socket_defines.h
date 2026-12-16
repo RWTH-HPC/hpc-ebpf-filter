@@ -164,6 +164,16 @@ enum IPv6SockOpt : uint8_t {
     // only the options we filter are listed here
 };
 
+// taken from <netinet/tcp.h>, same value as IPPROTO_TCP
+#define SOL_TCP 6
+
+// taken from <linux/tcp.h>
+enum TCPSockOpt : uint8_t {
+    TCP_ULP = 31,
+
+    // only the options we filter are listed here
+};
+
 /* Maximum queue length specifiable by listen.  */
 #define SOMAXCONN 4096
 

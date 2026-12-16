@@ -39,6 +39,7 @@ union OperationDetails {
             enum IPTablesSockOpt iptables;
             enum SocketSockOpt socket;
             enum IPv6SockOpt ipv6;
+            enum TCPSockOpt tcp;
             uint8_t raw;
         } optname;
     } setsockopt;
