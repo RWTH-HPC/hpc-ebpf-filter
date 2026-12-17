@@ -45,7 +45,8 @@ There are prebuilt container images available at `ghcr.io/rwth-hpc/hpc-ebpf-filt
 See [Supported Distributions](#supported-distributions) for the distro tags.  
 Execution requires root via `podman run --privileged=true ...`.
 
-There are no prebuilt images for rocky-8.10 due to issues with getting a VM to boot in CI :/
+There are no prebuilt images for Rocky Linux 8.10 or AlmaLinux 8.10. See
+[Rocky/Alma 8.10](#rockyalma-810) for the manual compatibility results.
 
 # Usage
 
@@ -93,9 +94,11 @@ The following distributions are currently tested:
 - ubuntu-26.04
 - ubuntu-24.04
 
-Rocky 8.10 is occasionally tested, but not covered in CI.
+Rocky Linux 8.10 and AlmaLinux 8.10 passed manual build, attach, and policy
+tests on `4.18.0-553.199.1.el8_10`. No prebuilt images are published for
+them; see [Rocky/Alma 8.10](#rockyalma-810).
 
-It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-9.8\"" ...`.
 
 ## General
 
@@ -107,9 +110,19 @@ Note that AF_ALG may be required in some cases - such as util-linux >= 2.38 http
 Operators are strongly encouraged to build their own util-linux package with the cryptoapi feature disabled.  
 Otherwise, AF_ALG can be reenabled by modifying [filter.bpf.c:deny_socket_create](src/bpf/filter.bpf.c) accordingly.
 
-## Rocky 8
+## Rocky/Alma 8.10
 
-There is limited support for Rocky8 kernels:
+On 2026-12-17, the official Rocky Linux 8.10 and AlmaLinux 8.10 kernels
+`4.18.0-553.199.1.el8_10` each passed a full `rocky-8.10` profile build,
+`hpc-ebpf-filter --test-attach`, and 15 harmless policy probes with six pinned
+BPF LSM links. `bpftool feature probe kernel` nevertheless reported
+`program_type lsm is NOT available` on both; valid LSM programs did load and
+attach. That synthetic feature probe can therefore be a false negative on
+these EL8 vendor kernels. Check compatibility with
+`hpc-ebpf-filter --test-attach` on the target kernel instead. The original
+`4.18.0-553.el8_10` kernels were not tested with a valid LSM program.
+
+The `ROCKY_8` build path has additional limitations:
 
 - NETLINK_ROUTE operations are no longer filtered to only allow read-only ops
 - The CVE-2026-46333 mitigation won't permit dumping a SUID_DUMP_USER process
