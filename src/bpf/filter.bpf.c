@@ -74,7 +74,8 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
     // POSIX does not define a "not allowed" failure mode for setsockopt,
     // so use EPERM
 
-    if (level == IPPROTO_IP || level == IPPROTO_IPV6) {
+    if (policy_rule_enabled(RULE_IPTABLES) &&
+        (level == IPPROTO_IP || level == IPPROTO_IPV6)) {
         // values for IPv4 and IPv6 are the same
         switch (optname) {
         case IPT_SO_SET_REPLACE:
@@ -90,7 +91,7 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         }
     }
 
-    if (level == IPPROTO_IPV6) {
+    if (policy_rule_enabled(RULE_IPV6_ADDRFORM) && level == IPPROTO_IPV6) {
         switch (optname) {
         case IPV6_ADDRFORM:
             log_event(
@@ -104,7 +105,7 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         }
     }
 
-    if (level == SOL_TCP) {
+    if (policy_rule_enabled(RULE_TCP_ULP) && level == SOL_TCP) {
         switch (optname) {
         // kTLS is enabled via setsockopt(fd, SOL_TCP, TCP_ULP, "tls", ...).
         // the LSM hook does not get to see optval, and reading it from
@@ -121,7 +122,7 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
         }
     }
 
-    if (level == SOL_SOCKET) {
+    if (policy_rule_enabled(RULE_REUSEPORT_BPF) && level == SOL_SOCKET) {
         switch (optname) {
         case SO_ATTACH_REUSEPORT_CBPF:
             log_event(
@@ -156,7 +157,8 @@ int BPF_PROG(deny_netlink_send, struct sock *sk, struct sk_buff *skb, int ret) {
     switch (protocol) {
     case NETLINK_ROUTE:
 #ifndef ROCKY_8
-        if (skb_has_forbidden_rtnl_msg(skb, &netlink_message_type)) {
+        if (policy_rule_enabled(RULE_NETLINK_ROUTE) &&
+            skb_has_forbidden_rtnl_msg(skb, &netlink_message_type)) {
             denied = true;
         }
 #endif
@@ -164,7 +166,7 @@ int BPF_PROG(deny_netlink_send, struct sock *sk, struct sk_buff *skb, int ret) {
     case NETLINK_NFLOG:
     case NETLINK_XFRM:
     case NETLINK_NETFILTER:
-        denied = true;
+        denied = policy_rule_enabled(RULE_NETLINK_FILTER_FAMILIES);
         break;
     default:
         break;
@@ -201,7 +203,7 @@ int BPF_PROG(deny_socket_create, int family, int type, int protocol, int kern,
     switch (family) {
     case AF_INET:
     case AF_INET6:
-        if (type == SOCK_PACKET) {
+        if (type == SOCK_PACKET && policy_rule_enabled(RULE_PACKET_SOCKETS)) {
             denied = true;
         }
         break;
@@ -210,7 +212,7 @@ int BPF_PROG(deny_socket_create, int family, int type, int protocol, int kern,
         case NETLINK_NFLOG:
         case NETLINK_XFRM:
         case NETLINK_NETFILTER:
-            denied = true;
+            denied = policy_rule_enabled(RULE_NETLINK_FILTER_FAMILIES);
             break;
         default:
             break;
@@ -221,8 +223,11 @@ int BPF_PROG(deny_socket_create, int family, int type, int protocol, int kern,
     case AF_IB:
     case AF_XDP:
         break;
+    case AF_PACKET:
+        denied = policy_rule_enabled(RULE_PACKET_SOCKETS);
+        break;
     default:
-        denied = true;
+        denied = policy_rule_enabled(RULE_SOCKET_FAMILY_ALLOWLIST);
         break;
     }
 
@@ -251,7 +256,8 @@ int BPF_PROG(deny_socket_bind, struct socket *sock, struct sockaddr *address,
     }
 
     // CVE-2026-31431
-    if (is_authencesn_socket(address, addrlen)) {
+    if (policy_rule_enabled(RULE_AF_ALG_AUTHENCESN) &&
+        is_authencesn_socket(address, addrlen)) {
         log_event(uid, SOCKET_BIND,
                   (union OperationDetails){.socket_bind = {.family = AF_ALG}});
         return -EACCES;
