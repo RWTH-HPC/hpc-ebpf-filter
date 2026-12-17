@@ -1,0 +1,44 @@
+name: Experimental Rocky 8.10
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+  # Run on the PR that introduces or changes this VM harness. Subsequent
+  # source changes are covered by the weekly run without a 2 GiB download on
+  # every PR.
+  pull_request:
+    paths:
+      - .github/workflows/el8-experimental.yml
+      - tests/el8-cloud-vm.sh
+      - tests/el8-guest-test.sh
+      - tests/run-policy-probes.sh
+      - tests/policy_probe.py
+
+permissions:
+  contents: read
+
+jobs:
+  rocky_8_10:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install VM tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-utils ovmf genisoimage openssh-client curl
+
+      - name: Build and attach on Rocky 8.10
+        run: bash tests/el8-cloud-vm.sh
+
+      - name: Upload VM logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rocky-8.10-experimental-logs
+          path: target/el8/*.log
+          if-no-files-found: warn

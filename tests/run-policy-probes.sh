@@ -40,13 +40,24 @@ if [[ ${ready} -ne 1 ]]; then
     exit 1
 fi
 
+expected_links=8
 if [[ -r /etc/os-release ]]; then
     # EL8 builds intentionally omit the NETLINK_ROUTE policy.
     . /etc/os-release
     case "${ID:-}:${VERSION_ID:-}" in
-        rocky:8.*|almalinux:8.*) export HPC_EBPF_SKIP_ROUTE=1 ;;
+        rocky:8.*|almalinux:8.*)
+            export HPC_EBPF_SKIP_ROUTE=1
+            expected_links=6
+            ;;
     esac
 fi
+
+actual_links=$(find /sys/fs/bpf/hpc-ebpf-filter -maxdepth 1 -type f | wc -l)
+if [[ ${actual_links} -ne ${expected_links} ]]; then
+    echo "expected ${expected_links} pinned links, found ${actual_links}" >&2
+    exit 1
+fi
+echo "PASS pinned BPF LSM links: ${actual_links}"
 
 setpriv --reuid 65534 --regid 65534 --clear-groups \
     python3 /tmp/policy_probe.py
