@@ -105,99 +105,99 @@ static __always_inline bool is_allowed_modifying_rtnl_type(u16 message_type) {
 */
 // clang-format on
 
-static __always_inline bool
-rtattr_info_kind_is_lo_or_veth(const struct rtattr *rta) {
+// Read fields from the copied header, but compute payload pointers from the
+// original attribute in the skb. The copy contains only the rtattr header.
+// Keep attribute walks bounded for the BPF verifier. Excess attributes
+// are rejected because a complete rtattr will remain unconsumed.
+#define MAX_LINK_ATTRS 32
+#define MAX_LINKINFO_ATTRS 8
 
-    if (rta->rta_type != IFLA_INFO_KIND) {
+static __always_inline bool
+rtattr_info_kind_is_lo_or_veth(const struct rtattr *rta,
+                               const struct rtattr *attribute) {
+    // The caller has already checked the type and RTA_OK() length.
+    const u32 copy_len = rta->rta_len - RTA_LENGTH(0);
+    if (copy_len < 2) {
+        return false;
+    }
+    char kind[5] = {0};
+    const void *payload = RTA_DATA(attribute);
+    // IFLA_INFO_KIND is NLA_STRING: iproute2 sends "veth" without a NUL.
+    // The zero-filled tail also accepts NUL-terminated "veth" and "lo".
+    const u32 read_len = copy_len < sizeof(kind) ? copy_len : sizeof(kind);
+    if (bpf_probe_read_kernel(kind, read_len, payload) != 0) {
         return false;
     }
 
-    char kind[5] = {0};
-    const char *lo_str = "lo";
-    const char *veth_str = "veth";
-    bool is_lo = false;
-    bool is_veth = false;
-    // Ensure length is enough for "veth"
-    const int copy_len = rta->rta_len - (u8)RTA_ALIGN(sizeof(struct rtattr));
-    if (copy_len >= 3) {
-        if (bpf_probe_read_kernel(kind, 3, RTA_DATA(rta)) == 0) {
-            bool match = true;
-            for (int i = 0; i < 3; i++) {
-                if (kind[i] != lo_str[i]) {
-                    match = false;
-                    break;
-                }
-            }
-            is_lo = match;
-        }
-    }
-    if (copy_len >= 5) {
-        if (bpf_probe_read_kernel(kind, 5, RTA_DATA(rta)) == 0) {
-            bool match = true;
-            for (int i = 0; i < 5; i++) {
-                if (kind[i] != veth_str[i]) {
-                    match = false;
-                    break;
-                }
-            }
-            is_veth = match;
-        }
-    }
-
-    return is_lo || is_veth;
+    const u32 lo_diff = ((u8)kind[0] ^ 'l') | ((u8)kind[1] ^ 'o') | (u8)kind[2];
+    const u32 veth_diff = ((u8)kind[0] ^ 'v') | ((u8)kind[1] ^ 'e') |
+                          ((u8)kind[2] ^ 't') | ((u8)kind[3] ^ 'h') |
+                          (u8)kind[4];
+    return lo_diff == 0 || veth_diff == 0;
 }
 
 static __always_inline bool
-rtattr_linkinfo_is_lo_or_veth(const struct rtattr *rta) {
+rtattr_linkinfo_is_lo_or_veth(const struct rtattr *rta,
+                              const struct rtattr *attribute) {
 
-    if (rta->rta_type != IFLA_LINKINFO) {
+    if ((rta->rta_type & NLA_TYPE_MASK) != IFLA_LINKINFO ||
+        rta->rta_len < RTA_LENGTH(0)) {
         return false;
     }
-
-    bool has_seen_veth_or_lo = false;
-    bool has_seen_non_veth_or_lo = false;
 
     u16 nested_len = rta->rta_len - (u8)RTA_ALIGN(sizeof(struct rtattr));
     if (nested_len > 8192) {
         return false;
     }
-    const struct rtattr *nested = RTA_DATA(rta);
+    const struct rtattr *nested = RTA_DATA(attribute);
+    const struct rtattr *kind_attribute = NULL;
+    struct rtattr kind_header = {};
 
-    const u32 max_nested_iters = (nested_len / sizeof(struct rtattr)) + 1;
-
-    struct bpf_iter_num iter_nest;
-    bpf_iter_num_new(&iter_nest, 0, (int)max_nested_iters);
-
-    while (bpf_iter_num_next(&iter_nest)) {
+#pragma clang loop unroll(disable)
+    for (int i = 0; i < MAX_LINKINFO_ATTRS; i++) {
+        if (nested_len < sizeof(struct rtattr)) {
+            break;
+        }
         struct rtattr current_nested;
         if (bpf_probe_read_kernel(&current_nested, sizeof(current_nested),
                                   nested) != 0) {
-            break;
+            return false;
         }
 
         if (!RTA_OK(&current_nested, nested_len)) {
+            return false;
+        }
+
+        if ((current_nested.rta_type & NLA_TYPE_MASK) == IFLA_INFO_KIND) {
+            // The kernel keeps the last duplicate. Deny duplicates so no
+            // later kind can override the one checked by this filter.
+            if (kind_attribute != NULL) {
+                return false;
+            }
+            kind_attribute = nested;
+            kind_header = current_nested;
+        }
+
+        const u32 aligned_len = RTA_ALIGN(current_nested.rta_len);
+        if (aligned_len >= nested_len) {
+            nested_len = 0;
             break;
         }
-
-        if (current_nested.rta_type == IFLA_INFO_KIND) {
-            if (rtattr_info_kind_is_lo_or_veth(&current_nested)) {
-                has_seen_veth_or_lo = true;
-            } else {
-                has_seen_non_veth_or_lo = true;
-            }
-        }
-
-        nested = RTA_NEXT(&current_nested, nested_len);
+        nested_len -= aligned_len;
+        nested = (const struct rtattr *)((const char *)nested + aligned_len);
     }
 
-    bpf_iter_num_destroy(&iter_nest);
-    return has_seen_veth_or_lo && !has_seen_non_veth_or_lo;
+    // Reaching the cap with another complete attribute is ambiguous: deny it.
+    if (nested_len >= sizeof(struct rtattr) || kind_attribute == NULL) {
+        return false;
+    }
+    return rtattr_info_kind_is_lo_or_veth(&kind_header, kind_attribute);
 }
 
 static __always_inline bool modifies_veth_or_lo(const struct nlmsghdr *nlh,
-                                                s64 remaining) {
+                                                const struct nlmsghdr *header) {
     // ifinfomsg is only used for these messages, so reject all others
-    switch (BPF_CORE_READ(nlh, nlmsg_type)) {
+    switch (header->nlmsg_type) {
     case RTM_NEWLINK:
     case RTM_DELLINK:
     case RTM_GETLINK:
@@ -206,6 +206,14 @@ static __always_inline bool modifies_veth_or_lo(const struct nlmsghdr *nlh,
     default:
         return false;
     }
+    const u32 message_len = header->nlmsg_len;
+    const u32 attr_offset = NLMSG_SPACE(sizeof(struct ifinfomsg));
+    // The skb can contain multiple netlink messages; never parse attributes
+    // from a following message as part of this RTM_NEWLINK.
+    if (message_len < attr_offset || message_len > 8192) {
+        return false;
+    }
+
     struct ifinfomsg ifi;
     void *ifi_ptr = NLMSG_DATA(nlh);
 
@@ -213,50 +221,52 @@ static __always_inline bool modifies_veth_or_lo(const struct nlmsghdr *nlh,
         return false;
     }
 
-    s64 attrlen = remaining - (u8)NLMSG_SPACE(sizeof(struct ifinfomsg));
-    if (attrlen < 0) {
-        return false;
-    }
+    u32 attrlen = message_len - attr_offset;
 
     const struct rtattr *rta = ifi_ptr + NLMSG_ALIGN(sizeof(struct ifinfomsg));
 
-    struct bpf_iter_num iter;
-    const u32 max_num_iterations =
-        ((remaining - sizeof(struct ifinfomsg)) / sizeof(struct rtattr)) + 1;
-    if (max_num_iterations > __INT_MAX__) {
-        return false;
-    }
-    bpf_iter_num_new(&iter, 0, (int)max_num_iterations);
+    // The kernel keeps the last duplicate. Deny duplicates so no later
+    // linkinfo can override the one checked by this filter.
+    const struct rtattr *linkinfo_attribute = NULL;
+    struct rtattr linkinfo_header = {};
 
-    // unsure if rtnetlink lets us operate on multiple links at once?
-    // check all messages just in case
-    bool has_seen_veth_or_lo = false;
-    bool has_seen_non_veth_or_lo = false;
-
-    while (bpf_iter_num_next(&iter)) {
+#pragma clang loop unroll(disable)
+    for (int i = 0; i < MAX_LINK_ATTRS; i++) {
+        if (attrlen < sizeof(struct rtattr)) {
+            break;
+        }
         struct rtattr current_rta;
         if (bpf_probe_read_kernel(&current_rta, sizeof(current_rta), rta) !=
             0) {
-            break;
+            return false;
         }
 
         if (!RTA_OK(&current_rta, attrlen)) {
+            return false;
+        }
+
+        if ((current_rta.rta_type & NLA_TYPE_MASK) == IFLA_LINKINFO) {
+            if (linkinfo_attribute != NULL) {
+                return false;
+            }
+            linkinfo_attribute = rta;
+            linkinfo_header = current_rta;
+        }
+
+        const u32 aligned_len = RTA_ALIGN(current_rta.rta_len);
+        if (aligned_len >= attrlen) {
+            attrlen = 0;
             break;
         }
-
-        if (current_rta.rta_type == IFLA_LINKINFO) {
-            if (rtattr_linkinfo_is_lo_or_veth(&current_rta)) {
-                has_seen_veth_or_lo = true;
-            } else {
-                has_seen_non_veth_or_lo = true;
-            }
-        }
-
-        rta = RTA_NEXT(&current_rta, attrlen);
+        attrlen -= aligned_len;
+        rta = (const struct rtattr *)((const char *)rta + aligned_len);
     }
 
-    bpf_iter_num_destroy(&iter);
-    return has_seen_veth_or_lo && !has_seen_non_veth_or_lo;
+    // Reaching the cap with another complete attribute is ambiguous: deny it.
+    if (attrlen >= sizeof(struct rtattr) || linkinfo_attribute == NULL) {
+        return false;
+    }
+    return rtattr_linkinfo_is_lo_or_veth(&linkinfo_header, linkinfo_attribute);
 }
 
 static __always_inline bool skb_has_forbidden_rtnl_msg(struct sk_buff *skb,
@@ -281,6 +291,9 @@ static __always_inline bool skb_has_forbidden_rtnl_msg(struct sk_buff *skb,
     bpf_iter_num_new(&iter, 0, (int)num_iters);
 
     while (bpf_iter_num_next(&iter)) {
+        if (remaining < (s64)sizeof(struct nlmsghdr)) {
+            break;
+        }
         struct nlmsghdr current_nlh;
 
         if (bpf_probe_read_kernel(&current_nlh, sizeof(struct nlmsghdr), nlh) !=
@@ -320,7 +333,7 @@ static __always_inline bool skb_has_forbidden_rtnl_msg(struct sk_buff *skb,
             // subsequent modifying events generally lack the link type,
             // and only use the link index
             if (current_nlh.nlmsg_flags & NLM_F_CREATE) {
-                if (!modifies_veth_or_lo(nlh, remaining)) {
+                if (!modifies_veth_or_lo(nlh, &current_nlh)) {
                     *message_type = current_nlh.nlmsg_type;
                     forbidden = true;
                     break;
