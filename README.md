@@ -15,7 +15,8 @@ The following socket-related operations get denied:
   - nftables
   - nflog
   - xfrm (ipsec)
-  - any modifying NETLINK_ROUTE operation (`ip link | ip route ...`), including but not limited to:
+  - any modifying NETLINK_ROUTE operation (`ip link | ip route ...`; see the
+    [Rocky 8 limitation](#rocky-8)), including but not limited to:
     - creation of links and routes, excluding on loopback and veth (this keeps rootless podman networks working)
     - VLANs
     - tc, qdisc
@@ -85,17 +86,23 @@ Note that you must either unset `CC` or export `CC=clang`.
 
 The following distributions are currently tested:
 
+- rocky-10.3
 - rocky-10.2
-- rocky-10.1
+- rocky-9.9
 - rocky-9.8
-- rocky-9.7
-- rocky-9.6
 - ubuntu-26.04
 - ubuntu-24.04
 
-Rocky 8.10 is occasionally tested, but not covered in CI.
+Rocky Linux 8.10 uses a [separate build profile](#rocky-8) and is outside this
+CI matrix.
 
-It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-9.9\"" ...`.
+
+x86-64 is built and attach-tested for every distribution listed above. The
+arm64 CI matrix covers Rocky Linux 9.8, 9.9, 10.2, and 10.3. Check attachment
+on the target kernel before deployment. On arm64, Rocky Linux 9.6 and 9.7
+kernels lack the ftrace direct-call support required by these BPF LSM programs.
+Ubuntu arm64 is not in the CI matrix.
 
 ## General
 
@@ -109,7 +116,9 @@ Otherwise, AF_ALG can be reenabled by modifying [filter.bpf.c:deny_socket_create
 
 ## Rocky 8
 
-There is limited support for Rocky8 kernels:
+The `rocky-8.10` build profile has a reduced policy. Build against the target
+kernel's BTF and run `--test-attach` before deployment:
 
-- NETLINK_ROUTE operations are no longer filtered to only allow read-only ops
-- The CVE-2026-46333 mitigation won't permit dumping a SUID_DUMP_USER process
+- `NETLINK_ROUTE` messages are not filtered.
+- The ptrace rule denies access to tasks without an `mm`, including tasks
+  previously marked `SUID_DUMP_USER`.
