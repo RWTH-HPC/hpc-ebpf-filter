@@ -22,7 +22,7 @@ The following socket-related operations get denied:
     - ARP and nexthop settings
 - usage of AF_PACKET and the deprecated AF_INET + SOCK_PACKET
 - usage of authencesn ciphers in AF_ALG - CVE-2026-31431
-- attaching classic BPF reuseport programs via `setsockopt(fd, SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF, ...)` - CVE-2026-52910
+- attaching, replacing, or detaching reuseport BPF programs via `SO_ATTACH_REUSEPORT_CBPF`, `SO_ATTACH_REUSEPORT_EBPF`, or `SO_DETACH_REUSEPORT_BPF` - CVE-2026-52910
 - converting IPv6 sockets to IPv4 via `setsockopt(fd, IPPROTO_IPV6, IPV6_ADDRFORM, ...)` - CVE-2026-143466
 - enabling kTLS via `setsockopt(fd, SOL_TCP, TCP_ULP, "tls", ...)` (this denies attaching any TCP ULP, as the LSM hook cannot inspect the ULP name) - DirtyWrap
 - usage of any address family that is not:

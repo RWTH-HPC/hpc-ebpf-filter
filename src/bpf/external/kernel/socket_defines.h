@@ -150,6 +150,8 @@ enum AddressFamily : uint8_t {
 
 enum SocketSockOpt : uint8_t {
     SO_ATTACH_REUSEPORT_CBPF = 51,
+    SO_ATTACH_REUSEPORT_EBPF = 52,
+    SO_DETACH_REUSEPORT_BPF = 68,
 
     // only the options we filter are listed here
 };
