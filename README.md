@@ -54,7 +54,15 @@ There are no prebuilt images for rocky-8.10 due to issues with getting a VM to b
 Execution requires root. The userspace component drops permissions after the eBPF programs are loaded.
 
 The filters remain active even when the userspace component exits!
-They can be unloaded by terminating the userspace component and running `hpc-ebpf-filter --unpin` or `rm -rf /sys/fs/bpf/hpc-ebpf-filter`
+They can be unloaded by terminating the userspace component and running
+`hpc-ebpf-filter --unpin`.
+
+On restart, the loader pins every new link in a staging directory before
+replacing the active pin directory. If staging fails, the previous pinned
+filter stays active. The loader also removes leftover staging or backup
+directories after a successful restart or `--unpin`.
+For exceptional manual cleanup, remove both `/sys/fs/bpf/hpc-ebpf-filter`
+and any sibling `hpc-ebpf-filter-next-*` or `hpc-ebpf-filter-old-*` directories.
 
 All denials are logged.
 
