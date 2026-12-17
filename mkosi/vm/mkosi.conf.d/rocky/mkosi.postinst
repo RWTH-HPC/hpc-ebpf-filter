@@ -4,6 +4,25 @@
 
 set -xeuo pipefail
 
+dnf_log=$(mktemp)
+trap 'rm -f "${dnf_log}"' EXIT
+
+set +e
 dnf5 \
     --assumeyes --best --releasever="${RELEASE}" --installroot=/buildroot --setopt=keepcache=1 --setopt=logdir=/var/log --setopt=cachedir=/var/cache/libdnf5 --setopt=install_weak_deps=0 --setopt=check_config_file_age=0 --setopt=persistdir=/buildroot/var/lib/dnf --setopt=debuglevel=10 --setopt=metadata_expire=never --setopt=cacheonly=metadata --no-docs --use-host-config --setopt=proxy_sslcacert=/proxy.cacert \
-    install -y kernel
+    install -y kernel 2>&1 | tee "${dnf_log}"
+dnf_status=${PIPESTATUS[0]}
+set -e
+
+if (( dnf_status != 0 )); then
+    # dnf5 can report this specific kernel-core %posttrans failure because
+    # kernel-install cannot run in mkosi's temporary build root. Reject every
+    # other failure and verify the installed kernel payload before continuing.
+    [[ "${dnf_status}" == 1 ]] || exit "${dnf_status}"
+    failure_count=$(grep -c 'scriptlet failed' "${dnf_log}" || true)
+    [[ "${failure_count}" == 1 ]] || exit "${dnf_status}"
+    grep -Eq '^>>> \[RPM\] %posttrans\(kernel-core-[^)]*\) scriptlet failed, exit status 1$' "${dnf_log}" || exit "${dnf_status}"
+    grep -Fq 'Transaction failed: Rpm transaction failed.' "${dnf_log}" || exit "${dnf_status}"
+    rpm --root /buildroot -q kernel kernel-core
+    test -n "$(find /buildroot/usr/lib/modules -maxdepth 2 -name vmlinuz -print -quit)"
+fi
