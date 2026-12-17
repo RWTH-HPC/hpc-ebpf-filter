@@ -123,7 +123,12 @@ int BPF_PROG(deny_setsockopt, struct socket *sock, int level, int optname,
 
     if (level == SOL_SOCKET) {
         switch (optname) {
+        // Replacing or detaching an existing cBPF reuseport program can free
+        // it before RCU readers are done (CVE-2026-52910). Deny all reuseport
+        // BPF updates, including eBPF replacement of an existing cBPF program.
         case SO_ATTACH_REUSEPORT_CBPF:
+        case SO_ATTACH_REUSEPORT_EBPF:
+        case SO_DETACH_REUSEPORT_BPF:
             log_event(
                 uid, SETSOCKOPT,
                 (union OperationDetails){
