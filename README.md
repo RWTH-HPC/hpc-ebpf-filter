@@ -96,6 +96,7 @@ The following distributions are currently tested:
 Rocky 8.10 is occasionally tested, but not covered in CI.
 
 It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+Set `HPC_EBPF_FILTER_REQUIRE_DISTRO=1` to make an unknown or missing distro selection a build error outside GitHub Actions. Otherwise, Cargo prints a warning and builds without distro-specific definitions.
 
 ## General
 

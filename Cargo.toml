@@ -24,7 +24,6 @@ serde_json = "1.0.150"
 bindgen = "0.73.2"
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
-log = "0.4.30"
 
 [profile.release]
 lto = "thin"
