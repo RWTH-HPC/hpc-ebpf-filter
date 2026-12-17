@@ -85,17 +85,17 @@ Note that you must either unset `CC` or export `CC=clang`.
 
 The following distributions are currently tested:
 
+- rocky-10.3
 - rocky-10.2
-- rocky-10.1
+- rocky-9.9
 - rocky-9.8
-- rocky-9.7
-- rocky-9.6
 - ubuntu-26.04
 - ubuntu-24.04
 
 Rocky 8.10 is occasionally tested, but not covered in CI.
 
 It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+Set `HPC_EBPF_FILTER_REQUIRE_DISTRO=1` to make an unknown or missing distro selection a build error outside GitHub Actions. Otherwise, Cargo prints a warning and builds without distro-specific definitions.
 
 ## General
 
