@@ -85,17 +85,25 @@ Note that you must either unset `CC` or export `CC=clang`.
 
 The following distributions are currently tested:
 
+- rocky-10.3
 - rocky-10.2
-- rocky-10.1
+- rocky-9.9
 - rocky-9.8
-- rocky-9.7
-- rocky-9.6
 - ubuntu-26.04
 - ubuntu-24.04
 
 Rocky 8.10 is occasionally tested, but not covered in CI.
 
 It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+
+x86-64 is built and attach-tested for every distribution listed above. The
+arm64 CI matrix now targets Rocky Linux 9.8, 9.9, 10.2, and 10.3; earlier CI
+runs passed the build and attach checks for 9.8, 10.1, and 10.2. The 9.9 and
+10.3 arm64 jobs still need a successful run. Rocky 9.6 and 9.7 arm64 failed
+the attach test in PR #11; corresponding Enterprise Linux kernel configs lack
+the ftrace direct-call support needed by BPF LSM. Ubuntu arm64 is not yet
+validated: its VM-based CI tests timed out in the `vmlinux.h` step, before the
+build and attach checks.
 
 ## General
 
