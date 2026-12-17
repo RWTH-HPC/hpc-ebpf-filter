@@ -192,7 +192,7 @@ jobs:
             --mirror ${{ matrix.mirror }} \
             build
 
-      - name: Test attaching
+      - name: Test attaching and policy
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -203,6 +203,28 @@ jobs:
             --mirror ${{ matrix.mirror }} \
             vm >> vm.log 2>&1 &
           VM_PID=$!
+          cleanup_vm() {
+            result=$?
+            trap - EXIT
+            timeout 15s sudo mkosi \
+              -C mkosi/vm \
+              --distribution ${{ matrix.distro }} \
+              --release ${MKOSI_RELEASE} \
+              --mirror ${{ matrix.mirror }} \
+              ssh -- systemctl poweroff || true
+            for _ in {1..20}; do
+              if ! kill -0 "${VM_PID}" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            if kill -0 "${VM_PID}" 2>/dev/null; then
+              kill "${VM_PID}" || true
+            fi
+            wait "${VM_PID}" || true
+            exit "${result}"
+          }
+          trap cleanup_vm EXIT
           until sudo mkosi \
             -C mkosi/vm \
             --distribution ${{ matrix.distro }} \
@@ -232,8 +254,19 @@ jobs:
             --distribution ${{ matrix.distro }} \
             --release ${MKOSI_RELEASE} \
             --mirror ${{ matrix.mirror }} \
-            ssh -- systemctl poweroff || true
-          wait ${VM_PID}
+            ssh -- "cat > /tmp/policy_probe.py && chmod 644 /tmp/policy_probe.py" < tests/policy_probe.py
+          sudo mkosi \
+            -C mkosi/vm \
+            --distribution ${{ matrix.distro }} \
+            --release ${MKOSI_RELEASE} \
+            --mirror ${{ matrix.mirror }} \
+            ssh -- "cat > /tmp/run-policy-probes.sh" < tests/run-policy-probes.sh
+          sudo mkosi \
+            -C mkosi/vm \
+            --distribution ${{ matrix.distro }} \
+            --release ${MKOSI_RELEASE} \
+            --mirror ${{ matrix.mirror }} \
+            ssh -- bash /tmp/run-policy-probes.sh
 
       - name: Upload program
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

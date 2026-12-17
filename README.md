@@ -15,7 +15,8 @@ The following socket-related operations get denied:
   - nftables
   - nflog
   - xfrm (ipsec)
-  - any modifying NETLINK_ROUTE operation (`ip link | ip route ...`), including but not limited to:
+  - any modifying NETLINK_ROUTE operation (`ip link | ip route ...`; see the
+    [EL8 limitation](#rockyalma-810)), including but not limited to:
     - creation of links and routes, excluding on loopback and veth (this keeps rootless podman networks working)
     - VLANs
     - tc, qdisc
@@ -45,7 +46,8 @@ There are prebuilt container images available at `ghcr.io/rwth-hpc/hpc-ebpf-filt
 See [Supported Distributions](#supported-distributions) for the distro tags.  
 Execution requires root via `podman run --privileged=true ...`.
 
-There are no prebuilt images for rocky-8.10 due to issues with getting a VM to boot in CI :/
+Rocky Linux 8.10 and AlmaLinux 8.10 require a local build; see
+[Rocky/Alma 8.10](#rockyalma-810).
 
 # Usage
 
@@ -93,9 +95,10 @@ The following distributions are currently tested:
 - ubuntu-26.04
 - ubuntu-24.04
 
-Rocky 8.10 is occasionally tested, but not covered in CI.
+Rocky Linux 8.10 and AlmaLinux 8.10 use the `rocky-8.10` build profile and
+have [additional requirements and policy limitations](#rockyalma-810).
 
-It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-8.10\"" ...`.
+It is **strongly recommended** to build for the specific distribution via `RUSTFLAGS="--cfg distro=\"$DISTRO\"" cargo build --release --locked`, e.g. `RUSTFLAGS="--cfg distro=\"rocky-9.8\"" ...`.
 
 ## General
 
@@ -107,9 +110,27 @@ Note that AF_ALG may be required in some cases - such as util-linux >= 2.38 http
 Operators are strongly encouraged to build their own util-linux package with the cryptoapi feature disabled.  
 Otherwise, AF_ALG can be reenabled by modifying [filter.bpf.c:deny_socket_create](src/bpf/filter.bpf.c) accordingly.
 
-## Rocky 8
+## Rocky/Alma 8.10
 
-There is limited support for Rocky8 kernels:
+Build the filter on the target system against its running, updated 8.10
+kernel. The kernel must provide `/sys/kernel/btf/vmlinux` and list `bpf` in
+`/sys/kernel/security/lsm`. Both distributions use the `rocky-8.10` profile;
+prebuilt container images are not available for it. This profile has been
+validated on x86-64 only.
 
-- NETLINK_ROUTE operations are no longer filtered to only allow read-only ops
-- The CVE-2026-46333 mitigation won't permit dumping a SUID_DUMP_USER process
+```sh
+CC=clang RUSTFLAGS='--cfg distro="rocky-8.10"' cargo build --release --locked
+sudo ./target/release/hpc-ebpf-filter --test-attach
+```
+
+Run the attach test on each target kernel before deploying the filter. If you
+reuse the source tree after changing kernels, run `cargo clean` before building
+so that `vmlinux.h` is regenerated from the new kernel's BTF. On EL8,
+`bpftool feature probe kernel` can report the LSM program type as unavailable
+even when the filter attaches; use `--test-attach` as the compatibility check.
+
+The 8.10 profile has these policy limitations:
+
+- `NETLINK_ROUTE` messages are not filtered.
+- The ptrace rule denies access to tasks without an `mm`, including tasks
+  previously marked `SUID_DUMP_USER`.
