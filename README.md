@@ -85,10 +85,11 @@ Note that you must either unset `CC` or export `CC=clang`.
 
 The following distributions are currently tested:
 
-- rocky-10.3
 - rocky-10.2
-- rocky-9.9
+- rocky-10.1
 - rocky-9.8
+- rocky-9.7
+- rocky-9.6
 - ubuntu-26.04
 - ubuntu-24.04
 
