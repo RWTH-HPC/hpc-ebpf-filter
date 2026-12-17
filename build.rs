@@ -1,6 +1,5 @@
 use bindgen::callbacks::{DeriveInfo, ParseCallbacks, TypeKind};
 use libbpf_cargo::SkeletonBuilder;
-use log::warn;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -87,6 +86,8 @@ fn main() {
         println!("Using existing vmlinux.h at {:?}", vmlinux_path);
     }
 
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_DISTRO");
+    println!("cargo:rerun-if-env-changed=HPC_EBPF_FILTER_REQUIRE_DISTRO");
     let mut distro_str = std::env::var("CARGO_CFG_DISTRO").unwrap_or_default();
     if distro_str.starts_with("rocky") {
         // normalize rocky-x.y to rocky-x
@@ -117,16 +118,17 @@ fn main() {
     if !found {
         let options = Distro::VARIANTS.join(", ");
 
-        // TODO: we should probably have a --fail-on-unknown-distro toggle
-        if std::env::var("GITHUB_ACTIONS").is_ok() {
+        let require_distro = std::env::var("HPC_EBPF_FILTER_REQUIRE_DISTRO")
+            .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"));
+        if std::env::var("GITHUB_ACTIONS").is_ok() || require_distro {
             panic!(
-                "Invalid (or missing) distro cfg selected in GitHub Actions: {:?}. Valid options are: {}.",
+                "Invalid (or missing) distro cfg selected: {:?}. Valid options are: {}.",
                 distro_str, options
             );
         }
 
-        warn!(
-            "Invalid (or missing) distro cfg selected: {:?}. Valid options are {}.",
+        println!(
+            "cargo:warning=Invalid (or missing) distro cfg selected: {:?}. Valid options are: {}.",
             distro_str, options
         );
     }
