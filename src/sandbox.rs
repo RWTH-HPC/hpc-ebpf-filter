@@ -21,7 +21,7 @@ fn init_landlock() -> Result<()> {
         .scope(Scope::from_all(abi))?
         .set_compatibility(CompatLevel::BestEffort)
         .create()?
-        .set_no_new_privs(true)
+        .no_new_privs(true)
         .restrict_self()?;
     match status.ruleset {
         RulesetStatus::FullyEnforced | RulesetStatus::PartiallyEnforced => {

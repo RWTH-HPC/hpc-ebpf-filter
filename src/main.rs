@@ -75,10 +75,16 @@ async fn main() -> Result<()> {
     rb_builder.add(&skel.maps.EVENTS, handle_event)?;
     let ringbuf = rb_builder.build()?;
 
-    let async_fd = AsyncFd::with_interest(
-        unsafe { BorrowedFd::borrow_raw(ringbuf.epoll_fd()) },
-        Interest::READABLE,
-    )?;
+    // libbpf owns this epoll fd for the lifetime of the ring buffer. Clone it
+    // now so Tokio owns an independent fd that cannot be closed by libbpf.
+    let ringbuf_fd = ringbuf.epoll_fd();
+    anyhow::ensure!(ringbuf_fd >= 0, "ring buffer has no epoll fd");
+    // SAFETY: ringbuf is alive, owns ringbuf_fd, and is not modified while
+    // this borrow is cloned into an independently owned descriptor.
+    let epoll_fd = unsafe { BorrowedFd::borrow_raw(ringbuf_fd) }.try_clone_to_owned()?;
+    // SAFETY: OwnedFd stays open and refers to the same epoll file description
+    // until AsyncFd drops it; no code replaces its underlying descriptor.
+    let async_fd = unsafe { AsyncFd::register_with_interest(epoll_fd, Interest::READABLE)? };
 
     // Attach the new program first so there is no coverage gap.
     skel.attach()?;
