@@ -20,6 +20,8 @@ The following socket-related operations get denied:
     - VLANs
     - tc, qdisc
     - ARP and nexthop settings
+  - link creation requests with duplicate link-kind attributes, more than 32
+    top-level attributes, or more than 8 linkinfo attributes are denied
 - usage of AF_PACKET and the deprecated AF_INET + SOCK_PACKET
 - usage of authencesn ciphers in AF_ALG - CVE-2026-31431
 - attaching, replacing, or detaching reuseport BPF programs via `SO_ATTACH_REUSEPORT_CBPF`, `SO_ATTACH_REUSEPORT_EBPF`, or `SO_DETACH_REUSEPORT_BPF` - CVE-2026-52910

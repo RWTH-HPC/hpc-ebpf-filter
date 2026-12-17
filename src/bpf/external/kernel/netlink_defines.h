@@ -63,6 +63,12 @@ enum NetlinkFamily : uint8_t {
 #define NLM_F_CAPPED 0x100   /* request was capped */
 #define NLM_F_ACK_TLVS 0x200 /* extended ACK TVLs were included */
 
+/* Attribute type flags, from <linux/netlink.h>. The kernel masks these when
+ * looking up attributes, so policy checks must do the same. */
+#define NLA_F_NESTED (1U << 15)
+#define NLA_F_NET_BYTEORDER (1U << 14)
+#define NLA_TYPE_MASK (~(NLA_F_NESTED | NLA_F_NET_BYTEORDER))
+
 #define NLMSG_ALIGNTO 4U
 #define NLMSG_ALIGN(len) (((len) + NLMSG_ALIGNTO - 1) & ~(NLMSG_ALIGNTO - 1))
 #define NLMSG_HDRLEN ((int)NLMSG_ALIGN(sizeof(struct nlmsghdr)))
