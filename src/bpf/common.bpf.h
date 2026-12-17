@@ -14,7 +14,20 @@ struct {
     __uint(max_entries, 4096);
 } EVENTS SEC(".maps");
 
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, u32);
+    __type(value, u64);
+} POLICY SEC(".maps");
+
 static __always_inline bool is_allowed_user(u32 uid) { return uid < 1000; }
+
+static __always_inline bool policy_rule_enabled(enum PolicyRule rule) {
+    const u32 key = 0;
+    const u64 *disabled = bpf_map_lookup_elem(&POLICY, &key);
+    return disabled == NULL || (*disabled & (1ULL << rule)) == 0;
+}
 
 // this always ends with a denial, so don't bother inlining it
 static __noinline __attribute__((unused)) void

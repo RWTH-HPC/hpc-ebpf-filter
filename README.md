@@ -53,6 +53,31 @@ There are no prebuilt images for rocky-8.10 due to issues with getting a VM to b
 
 Execution requires root. The userspace component drops permissions after the eBPF programs are loaded.
 
+Every filter rule is enabled by default. To relax selected rules, repeat
+`--disable-rule` when starting the program, for example
+`hpc-ebpf-filter --disable-rule packet-sockets --disable-rule netlink-route`.
+`hpc-ebpf-filter --help` lists the accepted rule names; unknown names cause a
+startup error. The options cannot be combined with `--unpin`. `--test-attach`
+applies the selected policy while it tests loading and attaching, then exits
+without pinning the links.
+
+The selected policy is written to a BPF map before the programs attach. It
+remains active with the pinned programs after userspace exits. Restart the
+service with the new options to change the policy. `systemctl restart` stops
+the previous loader process before starting the new one. The loader pins the
+complete new generation before replacing the old pins. Both generations are
+briefly attached during the switch, so the old policy can still deny operations
+until its pins are removed. If an older loader is left running in parallel, its
+open link file descriptors keep the old policy active until that process exits.
+A zero disabled-rule mask keeps the built-in policy, including when the BPF
+object is loaded without this userspace program.
+
+Rule dependencies matter: disabling `af-alg-authencesn` alone does not permit
+AF_ALG sockets while `socket-family-allowlist` is enabled. On Rocky 8,
+`netlink-route` has no effect because that filter is not compiled in.
+`packet-sockets` is separate from the family allowlist: disabling it permits
+AF_PACKET even when the family allowlist remains enabled.
+
 The filters remain active even when the userspace component exits!
 They can be unloaded by terminating the userspace component and running
 `hpc-ebpf-filter --unpin`.
@@ -113,7 +138,9 @@ The filters always fail loudly - the userspace program will exit with an error o
 
 Note that AF_ALG may be required in some cases - such as util-linux >= 2.38 https://github.com/util-linux/util-linux/pull/4334  
 Operators are strongly encouraged to build their own util-linux package with the cryptoapi feature disabled.  
-Otherwise, AF_ALG can be reenabled by modifying [filter.bpf.c:deny_socket_create](src/bpf/filter.bpf.c) accordingly.
+Otherwise, AF_ALG can be reenabled with `--disable-rule socket-family-allowlist --disable-rule af-alg-authencesn`. Disabling the family allowlist also permits
+other otherwise blocked address families; a narrower AF_ALG exception would
+require a separate rule.
 
 ## Rocky 8
 

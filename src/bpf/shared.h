@@ -16,6 +16,23 @@ enum Operation : uint8_t {
     FILE_IOCTL,
 };
 
+// Bit positions in the loader-provided POLICY map. A zero disabled mask keeps
+// every rule enabled, including when a program is loaded outside this loader.
+enum PolicyRule : uint8_t {
+    RULE_IPTABLES,
+    RULE_IPV6_ADDRFORM,
+    RULE_TCP_ULP,
+    RULE_REUSEPORT_BPF,
+    RULE_NETLINK_ROUTE,
+    RULE_NETLINK_FILTER_FAMILIES,
+    RULE_PACKET_SOCKETS,
+    RULE_SOCKET_FAMILY_ALLOWLIST,
+    RULE_AF_ALG_AUTHENCESN,
+    RULE_PTRACE_DUMPABLE,
+    RULE_DRM_GEM_CHANGE_HANDLE,
+    RULE_COUNT,
+};
+
 // yeah idk, sockaddr_ is a mess
 enum BindType : uint8_t {
     BIND_AF_ALG_AUTHENCESN,

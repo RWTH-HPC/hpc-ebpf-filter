@@ -1,7 +1,7 @@
 use anyhow::Result;
 use clap::Parser;
-use libbpf_rs::RingBufferBuilder;
 use libbpf_rs::skel::{OpenSkel, Skel, SkelBuilder};
+use libbpf_rs::{MapCore, MapFlags, RingBufferBuilder};
 use log::{error, info};
 use skel_links_pin_macro::pin_skel_links;
 use std::mem::MaybeUninit;
@@ -13,11 +13,13 @@ mod filter {
 }
 mod bindings;
 mod pins;
+mod policy;
 mod sandbox;
 
 use bindings::*;
 use filter::*;
 use pins::*;
+use policy::Rule;
 use sandbox::*;
 
 #[derive(Debug, Parser)]
@@ -28,6 +30,9 @@ struct Args {
     /// test whether attaching the eBPF programs succeeds and exit
     #[arg(long)]
     test_attach: bool,
+    /// disable a policy rule; repeat this option to disable several rules
+    #[arg(long = "disable-rule", value_enum, conflicts_with = "unpin")]
+    disable_rules: Vec<Rule>,
 }
 
 fn handle_event(data: &[u8]) -> i32 {
@@ -58,6 +63,21 @@ async fn main() -> Result<()> {
     let mut open_object = MaybeUninit::uninit();
     let open_skel = builder.open(&mut open_object)?;
     let mut skel = open_skel.load()?;
+
+    // Update before attach so the first decision already uses the selected
+    // policy. A zero mask preserves the built-in policy.
+    let disabled_mask = args
+        .disable_rules
+        .iter()
+        .fold(0u64, |mask, rule| mask | rule.mask());
+    skel.maps.POLICY.update(
+        &0u32.to_ne_bytes(),
+        &disabled_mask.to_ne_bytes(),
+        MapFlags::ANY,
+    )?;
+    if !args.disable_rules.is_empty() {
+        info!("Disabled policy rules: {:?}", args.disable_rules);
+    }
 
     let mut rb_builder = RingBufferBuilder::new();
     rb_builder.add(&skel.maps.EVENTS, handle_event)?;
