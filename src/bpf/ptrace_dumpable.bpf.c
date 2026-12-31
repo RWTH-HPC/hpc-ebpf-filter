@@ -33,7 +33,7 @@ SEC("lsm/ptrace_access_check")
 int BPF_PROG(deny_ptrace_access_check, struct task_struct *child,
              unsigned int mode) {
     const u32 uid = bpf_get_current_uid_gid() & 0xFFFFFFFF;
-    if (is_allowed_user(uid)) {
+    if (is_allowed_user(uid) || !policy_rule_enabled(RULE_PTRACE_DUMPABLE)) {
         return 0;
     }
 

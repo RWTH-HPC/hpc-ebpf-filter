@@ -226,6 +226,8 @@ fn generate_bindings(out_dir: &Path, extra_clang_args: &Vec<&str>) {
         // Generate bindings for the types we care about
         .allowlist_type("Operation")
         .rustified_enum("Operation")
+        .allowlist_type("PolicyRule")
+        .rustified_enum("PolicyRule")
         .allowlist_type("BindType")
         .rustified_enum("BindType")
         .allowlist_type("OperationDetails")

@@ -26,7 +26,8 @@ static __always_inline int filter_ioctl(struct file *file, unsigned int cmd) {
     }
 
     // CVE-2026-46215
-    if (_IOC_TYPE(cmd) == DRM_IOCTL_BASE &&
+    if (policy_rule_enabled(RULE_DRM_GEM_CHANGE_HANDLE) &&
+        _IOC_TYPE(cmd) == DRM_IOCTL_BASE &&
         _IOC_NR(cmd) == DRM_GEM_CHANGE_HANDLE_NR && is_drm_device(file)) {
         log_event(uid, FILE_IOCTL,
                   (union OperationDetails){.file_ioctl = {.cmd = cmd}});
